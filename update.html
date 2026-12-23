@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مزرعة الطيور</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef3f1;--card:#fff;--ink:#14332e;--mut:#5d736e;--line:#d3dfdb;--main:#0f6b5c;--on:#fff;--warn:#ffe7a3;--bad:#b3362b}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1d1a;--card:#182b27;--ink:#e6f1ee;--mut:#9db5af;--line:#2c443f;--main:#4cc2a9;--on:#06211c;--warn:#584611;--bad:#ff8a7d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Cairo,Tahoma,sans-serif}
+main{max-width:760px;margin:auto;padding:12px 12px 90px}
+h1{font-size:1.4rem;margin:8px 0}h2{font-size:1.1rem;margin:18px 0 6px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;border-inline-start:8px solid hsl(var(--h,168) 60% 45%)}
+.due{background:var(--warn)}.mut{color:var(--mut);font-size:.9rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}.stats b{display:block;font-size:1.6rem;font-weight:900}
+button,input,select{font:inherit;border-radius:8px;border:1px solid var(--line);padding:6px 12px;background:var(--card);color:var(--ink)}
+button{cursor:pointer}.go{background:var(--main);color:var(--on);border-color:var(--main);font-weight:700}.del{color:var(--bad)}
+nav{position:fixed;bottom:0;inset-inline:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px;gap:4px}
+nav button{flex:1;border:0}nav .on{background:var(--main);color:var(--on)}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);width:min(420px,94vw)}
+label{display:block;margin:8px 0}label input,label select{display:block;width:100%}
+#msg{color:var(--bad)}
+.stats div[onclick]{cursor:pointer}.bar{height:10px;background:var(--main);border-radius:5px}input[type=search]{width:100%;margin:6px 0}
+</style></head><body><main id="app"></main><dialog id="dlg"></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+<script>
+const URL_='https://cqwquejwlebufudncpia.supabase.co',KEY='sb_publishable_NqfqYyf5eiVPwaUlDWmh_A_AeSOrHDV';
+const $=s=>document.querySelector(s),app=$('#app'),dlg=$('#dlg');
+const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const store={get(){try{return JSON.parse(localStorage.farm)}catch{return null}},set(v){try{v?localStorage.farm=JSON.stringify(v):localStorage.removeItem('farm')}catch{}}};
+let S=store.get(),D,tab='home',filter='wait',q='';
+const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
+
+async function auth(type,body){
+  const r=await fetch(`${URL_}/auth/v1/token?grant_type=${type}`,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok){const e=Error('auth');e.status=r.status;throw e}
+  S=await r.json();store.set(S);
+}
+async function api(path,method='GET',body,retry=true){
+  const r=await fetch(`${URL_}/rest/v1/${path}`,{method,headers:{apikey:KEY,Authorization:'Bearer '+S.access_token,'Content-Type':'application/json',Prefer:'return=representation'},body:body&&JSON.stringify(body)});
+  if(r.status==401&&retry){
+    try{await auth('refresh_token',{refresh_token:S.refresh_token})}catch(e){if(e.status){S=null;store.set();login()}throw e}
+    return api(path,method,body,false);
+  }
+  if(!r.ok)throw Error((await r.json()).message);
+  const data=await r.json();
+  if(method!='GET'&&!data.length)throw Error('التغيير ما اتحفظش');
+  return data;
+}
+async function load(){
+  try{
+    const [pairs,chicks,tx,set]=await Promise.all(['pairs?select=*','chick_status?select=*&order=hatch_date.desc,id.desc','transactions?select=*&order=tx_date.desc,id.desc','settings?select=*'].map(p=>api(p)));
+    pairs.sort((a,b)=>a.cage.localeCompare(b.cage,'ar',{numeric:true}));
+    D={pairs,chicks,tx,days:set[0].weaning_days};render();
+  }catch(e){if(S)app.innerHTML=`<p id="msg">مقدرتش أحمّل البيانات. اتأكد من النت واضغط إعادة المحاولة.<br>${esc(e.message)}</p><button onclick="load()">إعادة المحاولة</button>`}
+}
+function login(){
+  dlg.close();
+  app.innerHTML=`<h1>مزرعة الطيور</h1><form id="lf"><label>الإيميل<input name="email" type="email" required></label><label>كلمة السر<input name="password" type="password" required></label><button class="go">دخول</button><p id="msg"></p></form>`;
+  $('#lf').onsubmit=async e=>{e.preventDefault();
+    try{await auth('password',Object.fromEntries(new FormData(e.target)));load()}
+    catch(x){$('#msg').textContent=x.status?'الإيميل أو كلمة السر غلط':'مفيش اتصال، جرّب تاني'}};
+}
+const hue=c=>(D.pairs.findIndex(p=>p.cage===c)*47)%360;
+function chick(c){
+  const w=!c.weaning_result&&!c.sold_date;
+  return `<div class="item ${w&&c.days_left<=0?'due':''}" style="--h:${hue(c.cage)}">
+  <div class="row"><b>${esc(c.cage)}، ${c.ring_no?'دبلة '+esc(c.ring_no)+' '+esc(c.ring_color):'من غير دبلة'}</b><button onclick="edit('chicks',${c.id})">تعديل</button></div>
+  <div class="mut">فقس ${c.hatch_date}. ${esc(c.species)} ${esc(c.strain)}</div>
+  ${c.sold_date?`<div><b>اتباع ${c.sold_date}</b></div>`:c.weaning_result!=='مات'?`<button onclick="sell(${c.id})">بيع</button>`:''}
+  <div class="row"><span>${w?(c.days_left>0?`باقي ${c.days_left} يوم (${c.weaning_date})`:c.days_left==0?'الفطام النهاردة':`متأخر ${-c.days_left} يوم عن الفطام`):esc(c.weaning_result||'')}</span>
+  ${w?`<span><button class="go" onclick="wean(${c.id},'تم الفطام')">تم الفطام</button> <button class="del" onclick="wean(${c.id},'مات')">مات</button></span>`:''}</div></div>`;
+}
+function render(){
+  const {pairs,chicks,tx}=D,wait=chicks.filter(c=>!c.weaning_result&&!c.sold_date).sort((a,b)=>a.days_left-b.days_left);
+  const n=r=>chicks.filter(c=>c.weaning_result===r).length;
+  const sum=k=>tx.filter(t=>t.kind===k).reduce((s,t)=>s+Number(t.amount),0);
+  const stat=(l,v,go)=>`<div ${go?`role="button" tabindex="0" onclick="${go}"`:''}>${l}<b>${v}</b></div>`;
+  let h='';
+  if(tab=='home'){
+    const due=wait.filter(c=>c.days_left<=0),next=wait.filter(c=>c.days_left>0).slice(0,3);
+    h=`<div class="row"><h1>مزرعة الطيور</h1><button onclick="S=null;store.set();login()">خروج</button></div><div class="stats">
+    ${stat('عدد الأزواج',pairs.length,"open_('pairs')")}${stat('إجمالي الإنتاج',chicks.length,"show('all')")}${stat('في الانتظار',wait.length,"show('wait')")}${stat('تم الفطام',n('تم الفطام'),"show('تم الفطام')")}${stat('مات',n('مات'),"show('مات')")}${stat('اتباع',chicks.filter(c=>c.sold_date).length,"show('sold')")}${stat('نسبة النفوق',(chicks.length?n('مات')/chicks.length*100:0).toFixed(1)+'%')}${stat('صافي الحسابات (جنيه)',(sum('بيع')-sum('مصروف')).toLocaleString('en'),"open_('transactions')")}</div>
+    ${alerts(wait)}<h2>فطام مستحق</h2>${due.map(chick).join('')||'<p class="mut">مفيش فطام مستحق دلوقتي.</p>'}<h2>أقرب فطام</h2>${next.map(chick).join('')||'<p class="mut">مفيش.</p>'}
+    <p><button onclick="exportX()">تصدير Excel (نسخة احتياطية)</button></p><p class="mut">مدة الفطام ${D.days} يوم <button onclick="edit('settings',1)">تعديل</button></p>`;
+  }else if(tab=='pairs'){
+    h=`<div class="row"><h1>الأزواج</h1><button class="go" onclick="edit('pairs')">إضافة زوج</button></div>`+pairs.map((p,i)=>{
+      const m=chicks.filter(c=>c.cage===p.cage),k=r=>m.filter(c=>c.weaning_result===r).length;
+      return `<div class="item" style="--h:${hue(p.cage)}"><div class="row"><b>${esc(p.cage)}</b><button onclick="edit('pairs',${i})">تعديل</button></div>الذكر: ${esc(p.male)}<br>الأنثى: ${esc(p.female)}<div class="mut">الإنتاج ${m.length}، في الانتظار ${k(null)}، تم الفطام ${k('تم الفطام')}، مات ${k('مات')}</div>${p.notes?`<div class="mut">${esc(p.notes)}</div>`:''}</div>`}).join('');
+  }else if(tab=='chicks'){
+    h=`<div class="row"><h1>الإنتاج</h1><button class="go" onclick="edit('chicks')">إضافة زغلول</button></div><select onchange="filter=this.value;render()">${[['wait','في الانتظار'],['all','الكل'],['تم الفطام','تم الفطام'],['مات','مات'],['sold','اتباع']].map(([v,l])=>`<option value="${v}" ${filter==v?'selected':''}>${l}</option>`).join('')}</select><input type="search" placeholder="بحث: دبلة، قفص، نوع، لون" value="${esc(q)}" oninput="q=this.value;list()"><div id="list">${rows()}</div>`;
+  }else if(tab=='reports'){
+    h='<h1>التقارير</h1>'+report();
+  }else{
+    h=`<div class="row"><h1>الحسابات</h1><button class="go" onclick="edit('transactions')">إضافة حركة</button></div><div class="stats">${stat('المبيعات',sum('بيع').toLocaleString('en'))}${stat('المصروفات',sum('مصروف').toLocaleString('en'))}</div>`+
+    tx.map(t=>`<div class="item" style="--h:${t.kind=='بيع'?150:8}"><div class="row"><b>${esc(t.kind)}: ${Number(t.amount).toLocaleString('en')} جنيه</b><button onclick="edit('transactions',${t.id})">تعديل</button></div>${esc(t.description)}<div class="mut">${t.tx_date||''}</div></div>`).join('');
+  }
+  app.innerHTML=h+'<nav>'+[['home','اللوحة'],['pairs','الأزواج'],['chicks','الإنتاج'],['transactions','الحسابات'],['reports','تقارير']].map(([k,l])=>`<button class="${tab==k?'on':''}" onclick="tab='${k}';render();scrollTo(0,0)">${l}</button>`).join('')+'</nav>';
+}
+async function wean(id,v){
+  if(!confirm(`تسجيل «${v}»؟`))return;
+  try{await api('chicks?id=eq.'+id,'PATCH',{weaning_result:v});await load()}catch(e){alert(e.message)}
+}
+function open_(t){tab=t;render();scrollTo(0,0)}
+function show(f){filter=f;q='';open_('chicks')}
+function rows(){
+  const k=q.trim().toLowerCase();
+  return D.chicks.filter(c=>filter=='all'||(filter=='wait'?!c.weaning_result&&!c.sold_date:filter=='sold'?c.sold_date:c.weaning_result===filter))
+    .filter(c=>!k||[c.cage,c.ring_no,c.ring_color,c.species,c.strain].join(' ').toLowerCase().includes(k)).map(chick).join('')||'<p class="mut">مفيش نتايج.</p>';
+}
+function list(){$('#list').innerHTML=rows()}
+function alerts(w){
+  return [['متأخر عن الفطام',c=>c.days_left<0],['الفطام النهاردة',c=>c.days_left==0],['فطام خلال 3 أيام',c=>c.days_left>0&&c.days_left<=3]]
+    .map(([l,f])=>{const m=w.filter(f).length;return m?`<div class="item due" onclick="show('wait')">${l}: <b>${m}</b></div>`:''}).join('');
+}
+function report(){
+  const by=(a,key,val)=>a.reduce((o,x)=>{const k=key(x);if(k)o[k]=(o[k]||0)+val(x);return o},{});
+  const bars=(title,o,sort)=>{const e=Object.entries(o).sort(sort||((a,b)=>b[0].localeCompare(a[0]))),max=Math.max(1,...e.map(x=>x[1]));
+    return `<h2>${title}</h2>`+(e.map(([k,v])=>`<div>${esc(k)}: <b>${v.toLocaleString('en')}</b><div class="bar" style="width:${v/max*100}%"></div></div>`).join('')||'<p class="mut">مفيش بيانات.</p>')};
+  const month=d=>d&&d.slice(0,7),money=k=>by(D.tx.filter(t=>t.kind===k),t=>month(t.tx_date),t=>Number(t.amount));
+  return bars('الإنتاج كل شهر (حسب الفقس)',by(D.chicks,c=>month(c.hatch_date),()=>1))+bars('أكتر قفص منتج',by(D.chicks,c=>c.cage,()=>1),(a,b)=>b[1]-a[1])+bars('المبيعات كل شهر',money('بيع'))+bars('المصروفات كل شهر',money('مصروف'));
+}
+function sell(id){
+  const c=D.chicks.find(x=>x.id===id);
+  dlg.innerHTML=`<form><h2>بيع زغلول ${esc(c.cage)} ${esc(c.ring_no)}</h2><label>السعر (جنيه)<input name="price" type="number" min="1" step="any" required></label><label>تاريخ البيع<input name="sale_date" type="date" value="${today()}" required></label><label>الوصف<input name="info" value="${esc(`زغلول ${c.species||''} ${c.strain||''} ${c.cage} ${c.ring_no||''}`)}"></label><div class="row"><button class="go">تسجيل البيع</button><button type="button" onclick="dlg.close()">إلغاء</button></div></form>`;
+  dlg.querySelector('form').onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector('.go');btn.disabled=true;
+    try{await api('settings?select=id');const r=await fetch(URL_+'/rest/v1/rpc/sell_chick',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+S.access_token,'Content-Type':'application/json'},body:JSON.stringify({chick_id:id,...Object.fromEntries(new FormData(e.target))})});
+      if(!r.ok)throw Error((await r.json()).message);dlg.close();await load()}
+    catch(x){btn.disabled=false;alert('ما اتسجلش: '+x.message)}};
+  dlg.showModal();
+}
+async function exportX(){
+  if(!window.XLSX)return alert('مكتبة التصدير ما حمّلتش، اتأكد من النت واعمل تحديث للصفحة');
+  await load();
+  const wb=XLSX.utils.book_new();
+  for(const [n,a] of [['الأزواج',D.pairs],['الإنتاج',D.chicks],['الحسابات',D.tx]])XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(a),n);
+  XLSX.writeFile(wb,`M-farm-${today()}.xlsx`);
+}
+// [column, label, type or options, required]
+const F={
+  pairs:()=>[['cage','القفص','text',1],['male','الذكر'],['female','الأنثى'],['notes','ملاحظات']],
+  chicks:()=>[['cage','القفص',D.pairs.map(p=>p.cage),1],['hatch_date','تاريخ الفقس','date',1],['ring_no','رقم الدبلة'],['ring_color','لون الدبلة',['','فضي','أخضر','موف']],['species','النوع',['','روز','فيشر']],['strain','السلالة',['','أورنج','ريد','آخر','لاتيني','أوبلاين']],['weaning_result','الفطام',['','تم الفطام','مات']],['sold_date','تاريخ البيع','date'],['notes','ملاحظات']],
+  transactions:()=>[['tx_date','التاريخ','date'],['kind','النوع',['بيع','مصروف'],1],['description','الوصف'],['amount','المبلغ (جنيه)','number',1]],
+  settings:()=>[['weaning_days','مدة الفطام (يوم)','number',1]]
+};
+function edit(t,id){
+  const row=t=='pairs'?D.pairs[id]:t=='settings'?{id:1,weaning_days:D.days}:D[t=='chicks'?'chicks':'tx'].find(x=>x.id===id);
+  const match=row&&(t=='pairs'?'cage=eq.'+encodeURIComponent(row.cage):'id=eq.'+row.id);
+  const val=(k,type)=>row?row[k]??'':type=='date'&&k!='sold_date'?today():'';
+  dlg.innerHTML=`<form>${F[t]().map(([k,l,type='text',req])=>{const v=val(k,type),r=req?'required':'';
+    if(Array.isArray(type)){const o=type.includes(v)?type:[...type,v];return `<label>${l}<select name="${k}" ${r}>${o.map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${esc(x)||'-'}</option>`).join('')}</select></label>`}
+    return `<label>${l}<input name="${k}" type="${type}" step="any" value="${esc(v)}" ${r}></label>`}).join('')}
+  <div class="row"><button class="go">حفظ</button><button type="button" onclick="dlg.close()">إلغاء</button>${row&&t!='settings'&&t!='pairs'?'<button type="button" class="del" id="rm">مسح</button>':''}</div></form>`;
+  const run=async(m,b)=>{try{await api(t+(match?'?'+match:''),m,b);dlg.close();await load()}catch(e){alert('ما اتحفظش: '+e.message)}};
+  dlg.querySelector('form').onsubmit=e=>{e.preventDefault();
+    const b=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,v===''?null:v]));run(row?'PATCH':'POST',b)};
+  const rm=$('#rm');if(rm)rm.onclick=()=>confirm('تمسح السطر ده نهائيًا؟')&&run('DELETE');
+  dlg.showModal();
+}
+S?load():login();
+</script></body></html>
