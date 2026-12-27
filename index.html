@@ -103,7 +103,7 @@ function render(){
     const due=wait.filter(c=>c.days_left<=0),next=wait.filter(c=>c.days_left>0).slice(0,3);
     h=`<div class="row"><h1>مزرعة الطيور</h1><span>${S.user.id==='7e89b38f-947d-4b75-8953-834623cf6dc2'?'<button onclick="addUser()">👤＋ إضافة يوزر</button> ':''}<button onclick="password()">تغيير الباسورد</button> <button onclick="S=null;store.set();login()">خروج</button></span></div><div class="stats">
     ${stat('عدد الأزواج',pairs.length,"open_('pairs')")}${stat('إجمالي الإنتاج',chicks.length,"show('all')")}${stat('في الانتظار',wait.length,"show('wait')")}${stat('تم الفطام',n('تم الفطام'),"show('تم الفطام')")}${stat('مات',n('مات'),"show('مات')")}${stat('اتباع',chicks.filter(c=>c.sold_date).length,"show('sold')")}${stat('نسبة النفوق',(chicks.length?n('مات')/chicks.length*100:0).toFixed(1)+'%')}${owner()?stat('صافي الحسابات (جنيه)',(sum('بيع')-sum('مصروف')).toLocaleString('en'),"open_('transactions')"):''}</div>
-    ${alerts(wait)}<h2>فطام مستحق</h2>${due.map(chick).join('')||'<p class="mut">مفيش فطام مستحق دلوقتي.</p>'}<h2>أقرب فطام</h2>${next.map(chick).join('')||'<p class="mut">مفيش.</p>'}
+    ${alerts(wait)}${summary()}<h2>فطام مستحق</h2>${due.map(chick).join('')||'<p class="mut">مفيش فطام مستحق دلوقتي.</p>'}<h2>أقرب فطام</h2>${next.map(chick).join('')||'<p class="mut">مفيش.</p>'}
     ${owner()?'<p><button onclick="exportX()">تصدير Excel (نسخة احتياطية)</button></p>':''}${canSet()?`<p><button onclick="open_('settings')">⚙ الإعدادات</button></p>`:''}`;
   }else if(tab=='pairs'){
     h=`<div class="row"><h1>الأزواج</h1>${owner()?`<button class="go" onclick="edit('pairs')">إضافة زوج</button>`:''}</div>`+farmBar()+pairs.map((p,i)=>{
@@ -143,6 +143,16 @@ function byWeaning(a,b){
   return w(b)-w(a)||(w(a)?a.days_left-b.days_left:b.weaning_date.localeCompare(a.weaning_date));
 }
 function refreshList(){$('#list').innerHTML=rows()}
+function summary(){
+  const count=(a,key)=>a.reduce((o,c)=>{const k=key(c)||'من غير تحديد';(o[k]=o[k]||[]).push(c);return o},{});
+  const line=a=>{const d=a.filter(c=>c.weaning_result==='مات').length;return `<b>${a.length}</b>${d?` <span class="mut">(مات ${d})</span>`:''}`};
+  return '<h2>ملخص إنتاج كل مزرعة</h2>'+[1,2].map(f=>{
+    const a=D.chicks.filter(c=>c.farm===f);
+    return `<div class="item" style="--h:${f==1?168:265}"><div class="row"><b>${esc(FN[f])}</b><span>الإجمالي ${line(a)}</span></div>`+
+      Object.entries(count(a,c=>c.species)).map(([sp,x])=>`<div class="row" style="margin-top:8px"><b>${esc(sp)}</b><span>${line(x)}</span></div>`+
+        Object.entries(count(x,c=>c.strain)).map(([st,y])=>`<div class="row" style="padding-inline-start:18px"><span>${esc(st)}</span><span>${line(y)}</span></div>`).join('')).join('')+'</div>';
+  }).join('');
+}
 function alerts(w){
   return [['متأخر عن الفطام',c=>c.days_left<0],['الفطام النهاردة',c=>c.days_left==0],['فطام خلال 3 أيام',c=>c.days_left>0&&c.days_left<=3]]
     .map(([l,f])=>{const m=w.filter(f).length;return m?`<div class="item due" onclick="show('wait')">${l}: <b>${m}</b></div>`:''}).join('');
