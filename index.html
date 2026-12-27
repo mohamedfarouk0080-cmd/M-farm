@@ -53,11 +53,12 @@ async function load(){
     const [pairs,chicks,tx,set,mat,males]=await Promise.all(['pairs?select=*','chick_status?select=*&order=hatch_date.desc,id.desc','transactions?select=*&order=tx_date.desc,id.desc','settings?select=*','matings?select=*&order=id.desc','males?select=*'].map(p=>api(p)));
     pairs.sort((a,b)=>a.farm-b.farm||a.cage.localeCompare(b.cage,'ar',{numeric:true}));
     males.sort((a,b)=>a.code.localeCompare(b.code,'en',{numeric:true}));
+    if(!D)farm=S.user.email==='mostafa@mfarm.local'?2:0;
     D={males,mat,pairs,chicks,tx,days:set[0].weaning_days};render();
   }catch(e){if(S)app.innerHTML=`<p id="msg">مقدرتش أحمّل البيانات. اتأكد من النت واضغط إعادة المحاولة.<br>${esc(e.message)}</p><button onclick="load()">إعادة المحاولة</button>`}
 }
 function login(){
-  dlg.close();
+  dlg.close();D=null;
   app.innerHTML=`<h1>مزرعة الطيور</h1><form id="lf"><label>اسم المستخدم أو الإيميل<input name="email" type="text" autocapitalize="none" autocomplete="username" required></label><label>كلمة السر<input name="password" type="password" required></label><button class="go">دخول</button><p id="msg"></p></form>`;
   $('#lf').onsubmit=async e=>{e.preventDefault();
     try{const f=Object.fromEntries(new FormData(e.target));f.email=f.email.trim().toLowerCase();if(!f.email.includes('@'))f.email+='@mfarm.local';await auth('password',f);load()}
@@ -93,7 +94,7 @@ function render(){
       const m=chicks.filter(c=>c.farm===p.farm&&c.cage===p.cage),k=r=>m.filter(c=>c.weaning_result===r).length;
       return `<div class="item" style="--h:${hue(p.farm,p.cage)}"><div class="row"><b>مزرعة ${p.farm}، ${esc(p.cage)}</b>${owner()?`<span><button onclick="edit('pairs',${i})">تعديل / مسح</button></span>`:''}</div>الذكر: ${p.male?esc(maleName(p.male)):'مفيش'}<br>الأنثى: ${esc(p.female)}<div class="mut">الإنتاج ${m.length}، في الانتظار ${k(null)}، تم الفطام ${k('تم الفطام')}، مات ${k('مات')}</div>${p.notes?`<div class="mut">${esc(p.notes)}</div>`:''}</div>`}).join('');
   }else if(tab=='males'){
-    h=`<div class="row"><h1>الدكرة</h1>${owner()?`<button class="go" onclick="edit('males')">إضافة دكر</button>`:''}</div><input type="search" placeholder="بحث عن دكر" value="${esc(mq)}" oninput="mq=this.value;$('#mlist').innerHTML=males()"><div id="mlist">${males()}</div>`;
+    h=`<div class="row"><h1>الدكرة</h1>${owner()?`<button class="go" onclick="edit('males')">إضافة دكر</button>`:''}</div>${farmBar()}<input type="search" placeholder="بحث عن دكر" value="${esc(mq)}" oninput="mq=this.value;$('#mlist').innerHTML=males()"><div id="mlist">${males()}</div>`;
   }else if(tab=='chicks'){
     h=`<div class="row"><h1>الإنتاج</h1><button class="go" onclick="edit('chicks')">إضافة زغلول</button>${owner()?'<button onclick="sellMany()">بيع أكتر من زغلول</button>':''}</div>${farmBar()}<select onchange="filter=this.value;render()">${[['wait','في الانتظار'],['all','الكل'],['تم الفطام','تم الفطام'],['مات','مات'],['sold','اتباع']].map(([v,l])=>`<option value="${v}" ${filter==v?'selected':''}>${l}</option>`).join('')}</select><input type="search" placeholder="بحث: دبلة، قفص، نوع، لون" value="${esc(q)}" oninput="q=this.value;list()"><div id="list">${rows()}</div>`;
   }else if(tab=='reports'){
@@ -170,6 +171,7 @@ function maleName(code){const m=D.males.find(m=>m.code===code);return m&&m.descr
 function males(){
   const k=mq.trim().toLowerCase();
   return D.males.map((m,i)=>{
+    const cur=D.pairs.find(p=>p.male===m.code);if(farm&&cur&&cur.farm!==farm)return '';
     if(k&&!maleName(m.code).toLowerCase().includes(k))return '';
     const hist=D.mat.filter(x=>x.male===m.code).map(x=>{
       const p=D.pairs.find(p=>p.farm===x.farm&&p.cage===x.cage)||{},n=D.chicks.filter(c=>c.father===m.code&&c.farm===x.farm&&c.cage===x.cage).length;
@@ -182,10 +184,12 @@ async function delMating(id){
 }
 function moveMale(i){
   const m=D.males[i];
-  const opts=k=>D.pairs.filter(p=>p.male!==m.code&&`مزرعة ${p.farm} ${p.cage} ${p.female}`.toLowerCase().includes(k.trim().toLowerCase()))
+  let mf=farm||(D.pairs.find(p=>p.male===m.code)||{}).farm||1;
+  const opts=k=>D.pairs.filter(p=>p.farm===mf&&p.male!==m.code&&`مزرعة ${p.farm} ${p.cage} ${p.female}`.toLowerCase().includes(k.trim().toLowerCase()))
     .map(p=>`<label><span><input type="radio" name="dst" value="${D.pairs.indexOf(p)}" style="display:inline;width:auto" required> مزرعة ${p.farm}، ${esc(p.cage)}: ${esc(p.female)}${p.male?` (معاها ${esc(p.male)})`:''}</span></label>`).join('')||'<p class="mut">مفيش نتاية بالاسم ده.</p>';
-  dlg.innerHTML=`<form><h2>نقل ${esc(maleName(m.code))}</h2><input type="search" id="fs" placeholder="بحث عن النتاية: قفص أو نوع" style="width:100%"><div id="fl" style="max-height:40vh;overflow:auto">${opts('')}</div><label>تاريخ النقل<input name="date" type="date" value="${today()}" required></label><div class="row"><button class="go">نقل</button><button type="button" onclick="dlg.close()">إلغاء</button></div></form>`;
+  dlg.innerHTML=`<form><h2>نقل ${esc(maleName(m.code))}</h2><p>${[1,2].map(f=>`<button type="button" data-f="${f}" class="${mf==f?'go':''}">مزرعة ${f}</button>`).join(' ')}</p><input type="search" id="fs" placeholder="بحث عن النتاية: قفص أو نوع" style="width:100%"><div id="fl" style="max-height:40vh;overflow:auto">${opts('')}</div><label>تاريخ النقل<input name="date" type="date" value="${today()}" required></label><div class="row"><button class="go">نقل</button><button type="button" onclick="dlg.close()">إلغاء</button></div></form>`;
   $('#fs').oninput=e=>$('#fl').innerHTML=opts(e.target.value);
+  dlg.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{mf=Number(b.dataset.f);dlg.querySelectorAll('[data-f]').forEach(x=>x.className=x===b?'go':'');$('#fl').innerHTML=opts($('#fs').value)});
   dlg.querySelector('form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),d=D.pairs[f.get('dst')],btn=e.target.querySelector('.go');
     if(!d)return alert('اختار النتاية');
     if(d.male&&!confirm(`النتاية دي معاها ${d.male}. يتشال ويتحط ${m.code}؟`))return;
