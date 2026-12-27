@@ -159,10 +159,18 @@ async function exportX(){
   for(const [n,a] of [['الأزواج',D.pairs],['الإنتاج',D.chicks],['الحسابات',D.tx]])XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(a),n);
   XLSX.writeFile(wb,`M-farm-${today()}.xlsx`);
 }
+const STRAINS={
+  'فيشر':['أوبلاين','لاتيني','آخر'],
+  'روز':['أورنج','ريد','آخر'],
+  'بادجي بلاك':['دابل بلاك رمادي','دابل بلاك ازرق','دابل بلاك اقرع','دابل بلاك فلل','دابل بلاك اخري','بلاك فيس اسبليت وينج','بلاك وينج اسبليت فيس'],
+  'بادجي لاسوينج':['لاسوينج اصفر','لاسوينج ابيض'],
+  'بادجي عادي':['اخري'],
+  'اخري':['اخري']
+};
 // [column, label, type or options, required]
 const F={
   pairs:()=>[['farm','المزرعة',[[1,'مزرعة 1'],[2,'مزرعة 2']],1],['cage','القفص','text',1],['male','الذكر'],['female','الأنثى'],['notes','ملاحظات']],
-  chicks:()=>[['place','القفص',D.pairs.map(p=>[p.farm+'|'+p.cage,`مزرعة ${p.farm}، ${p.cage}`]),1],['hatch_date','تاريخ الفقس','date',1],['ring_no','رقم الدبلة'],['ring_color','لون الدبلة',['','فضي','أخضر','موف']],['species','النوع',['','روز','فيشر']],['strain','السلالة',['','أورنج','ريد','آخر','لاتيني','أوبلاين']],['weaning_result','الفطام',['','تم الفطام','مات']],['sold_date','تاريخ البيع','date'],['notes','ملاحظات']],
+  chicks:()=>[['place','القفص',D.pairs.map(p=>[p.farm+'|'+p.cage,`مزرعة ${p.farm}، ${p.cage}`]),1],['hatch_date','تاريخ الفقس','date',1],['ring_no','رقم الدبلة'],['ring_color','لون الدبلة',['','فضي','أخضر','موف']],['species','النوع',['',...Object.keys(STRAINS)]],['strain','السلالة',['']],['weaning_result','الفطام',['','تم الفطام','مات']],['sold_date','تاريخ البيع','date'],['notes','ملاحظات']],
   transactions:()=>[['tx_date','التاريخ','date'],['kind','النوع',['بيع','مصروف'],1],['description','الوصف'],['amount','المبلغ (جنيه)','number',1]],
   settings:()=>[['weaning_days','مدة الفطام (يوم)','number',1]]
 };
@@ -171,13 +179,21 @@ function edit(t,id){
   const match=row&&(t=='pairs'?'farm=eq.'+row.farm+'&cage=eq.'+encodeURIComponent(row.cage):'id=eq.'+row.id);
   const val=(k,type)=>k=='place'?(row?row.farm+'|'+row.cage:(D.pairs.find(inFarm)||{}).farm+'|'+(D.pairs.find(inFarm)||{}).cage):row?row[k]??'':k=='farm'?farm||1:type=='date'&&k!='sold_date'?today():'';
   if(t=='chicks'&&!row&&!D.pairs.some(inFarm))return alert('ضيف زوج في المزرعة دي الأول');
-  dlg.innerHTML=`<form>${F[t]().map(([k,l,type='text',req])=>{const v=val(k,type),r=req?'required':'';
+  const fields=F[t]();
+  for(const f of fields){
+    if(f[0]=='place')f[2]=D.pairs.filter(p=>farm?p.farm===farm:!row||p.farm===row.farm).map(p=>[p.farm+'|'+p.cage,`مزرعة ${p.farm}، ${p.cage}`]);
+    if(f[0]=='strain')f[2]=['',...(STRAINS[row&&row.species]||[])];
+    if(f[0]=='farm'&&farm&&!row)f[2]=f[2].filter(o=>o[0]===farm);
+  }
+  dlg.innerHTML=`<form>${fields.map(([k,l,type='text',req])=>{const v=val(k,type),r=req?'required':'';
     if(Array.isArray(type)){const o=type.map(x=>Array.isArray(x)?x:[x,x||'-']);if(!o.some(x=>x[0]==v))o.push([v,v]);return `<label>${l}<select name="${k}" ${r}>${o.map(([a,b])=>`<option value="${esc(a)}" ${a==v?'selected':''}>${esc(b)}</option>`).join('')}</select></label>`}
     return `<label>${l}<input name="${k}" type="${type}" step="any" value="${esc(v)}" ${r}></label>`}).join('')}
   <div class="row"><button class="go">حفظ</button><button type="button" onclick="dlg.close()">إلغاء</button>${row&&t!='settings'&&t!='pairs'?'<button type="button" class="del" id="rm">مسح</button>':''}</div></form>`;
   const run=async(m,b)=>{try{await api(t+(match?'?'+match:''),m,b);dlg.close();await load()}catch(e){alert('ما اتحفظش: '+e.message)}};
   dlg.querySelector('form').onsubmit=e=>{e.preventDefault();
     const b=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,v===''?null:v]));if(b.place){const i=b.place.indexOf('|');b.farm=b.place.slice(0,i);b.cage=b.place.slice(i+1);delete b.place}run(row?'PATCH':'POST',b)};
+  if(t=='chicks'){const f=dlg.querySelector('form'),sp=f.querySelector('[name=species]'),st=f.querySelector('[name=strain]');
+    sp.onchange=()=>st.innerHTML=['',...(STRAINS[sp.value]||[])].map(x=>`<option value="${esc(x)}">${esc(x)||'-'}</option>`).join('')}
   const rm=$('#rm');if(rm)rm.onclick=()=>confirm('تمسح السطر ده نهائيًا؟')&&run('DELETE');
   dlg.showModal();
 }
