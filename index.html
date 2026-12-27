@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>مزرعة الطيور</title>
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" type="image/png" href="icon.png"><meta name="apple-mobile-web-app-title" content="المزرعة">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#eef3f1;--card:#fff;--ink:#14332e;--mut:#5d736e;--line:#d3dfdb;--main:#0f6b5c;--on:#fff;--warn:#ffe7a3;--bad:#b3362b}
@@ -96,7 +97,7 @@ function render(){
   }else if(tab=='males'){
     h=`<div class="row"><h1>الدكرة</h1>${owner()?`<button class="go" onclick="edit('males')">إضافة دكر</button>`:''}</div>${farmBar()}<input type="search" placeholder="بحث عن دكر" value="${esc(mq)}" oninput="mq=this.value;$('#mlist').innerHTML=males()"><div id="mlist">${males()}</div>`;
   }else if(tab=='chicks'){
-    h=`<div class="row"><h1>الإنتاج</h1><button class="go" onclick="edit('chicks')">إضافة زغلول</button>${owner()?'<button onclick="sellMany()">بيع أكتر من زغلول</button>':''}</div>${farmBar()}<select onchange="filter=this.value;render()">${[['wait','في الانتظار'],['all','الكل'],['تم الفطام','تم الفطام'],['مات','مات'],['sold','اتباع']].map(([v,l])=>`<option value="${v}" ${filter==v?'selected':''}>${l}</option>`).join('')}</select><input type="search" placeholder="بحث: دبلة، قفص، نوع، لون" value="${esc(q)}" oninput="q=this.value;list()"><div id="list">${rows()}</div>`;
+    h=`<div class="row"><h1>الإنتاج</h1><button class="go" onclick="edit('chicks')">إضافة زغلول</button>${owner()?'<button onclick="sellMany()">بيع أكتر من زغلول</button>':''}</div>${farmBar()}<select onchange="filter=this.value;render()">${[['wait','في الانتظار'],['all','الكل'],['تم الفطام','تم الفطام'],['مات','مات'],['sold','اتباع']].map(([v,l])=>`<option value="${v}" ${filter==v?'selected':''}>${l}</option>`).join('')}</select><input type="search" placeholder="بحث: دبلة، قفص، نوع، لون" value="${esc(q)}" oninput="q=this.value;refreshList()"><div id="list">${rows()}</div>`;
   }else if(tab=='reports'){
     h='<h1>التقارير</h1>'+report();
   }else{
@@ -120,7 +121,7 @@ function byWeaning(a,b){
   const w=c=>!c.weaning_result&&!c.sold_date;
   return w(b)-w(a)||(w(a)?a.days_left-b.days_left:b.weaning_date.localeCompare(a.weaning_date));
 }
-function list(){$('#list').innerHTML=rows()}
+function refreshList(){$('#list').innerHTML=rows()}
 function alerts(w){
   return [['متأخر عن الفطام',c=>c.days_left<0],['الفطام النهاردة',c=>c.days_left==0],['فطام خلال 3 أيام',c=>c.days_left>0&&c.days_left<=3]]
     .map(([l,f])=>{const m=w.filter(f).length;return m?`<div class="item due" onclick="show('wait')">${l}: <b>${m}</b></div>`:''}).join('');
