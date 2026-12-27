@@ -1,0 +1,15 @@
+yaml
+name: keepalive
+on:
+  schedule:
+    - cron: '17 6,18 * * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for i in 1 2 3 4 5; do
+            curl -fsS "https://cqwquejwlebufudncpia.supabase.co/rest/v1/settings?select=id" \
+              -H "apikey: sb_publishable_NqfqYyf5eiVPwaUlDWmh_A_AeSOrHDV"
+          done
