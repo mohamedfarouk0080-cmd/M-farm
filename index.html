@@ -23,8 +23,13 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);co
 label{display:block;margin:8px 0}label input,label select{display:block;width:100%}
 #msg{color:var(--bad)}
 .stats div[onclick]{cursor:pointer}.bar{height:10px;background:var(--main);border-radius:5px}input[type=search]{width:100%;margin:6px 0}
-main h1{background:var(--head,#0f6b5c);color:#fff;border-radius:10px;padding:6px 16px}
-[data-tab=pairs]{--head:#7b3fa0}[data-tab=males]{--head:#1f63b5}[data-tab=chicks]{--head:#b85a00}[data-tab=transactions]{--head:#1d7a34}[data-tab=reports]{--head:#a83250}
+body{--main:#0f6b5c;--on:#fff}
+body[data-tab=pairs]{--main:#7b3fa0}body[data-tab=males]{--main:#1f63b5}body[data-tab=chicks]{--main:#b85a00}body[data-tab=transactions]{--main:#1d7a34}body[data-tab=reports]{--main:#a83250}
+main h1{background:var(--main);color:#fff;border-radius:10px;padding:6px 16px}
+main button:not(.go):not(.del),main select,main input{border-color:var(--main)}
+.item,main .stats div{border-color:var(--main)}.item{border-inline-start-color:var(--main)}
+nav{background:#14232b;border-top:3px solid #ffc83d;box-shadow:0 -4px 14px #0006;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{background:transparent;color:#fff}nav .on{background:#ffc83d;color:#14232b;font-weight:700}
 </style></head><body><main id="app"></main><dialog id="dlg"></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
@@ -63,7 +68,7 @@ async function load(){
   }catch(e){if(S)app.innerHTML=`<p id="msg">مقدرتش أحمّل البيانات. اتأكد من النت واضغط إعادة المحاولة.<br>${esc(e.message)}</p><button onclick="load()">إعادة المحاولة</button>`}
 }
 function login(){
-  dlg.close();D=null;
+  dlg.close();delete document.body.dataset.tab;D=null;
   app.innerHTML=`<h1>مزرعة الطيور</h1><form id="lf"><label>اسم المستخدم أو الإيميل<input name="email" type="text" autocapitalize="none" autocomplete="username" required></label><label>كلمة السر<input name="password" type="password" required></label><button class="go">دخول</button><p id="msg"></p></form>`;
   $('#lf').onsubmit=async e=>{e.preventDefault();
     try{const f=Object.fromEntries(new FormData(e.target));f.email=f.email.trim().toLowerCase();if(!f.email.includes('@'))f.email+='@mfarm.local';await auth('password',f);load()}
@@ -110,7 +115,7 @@ function render(){
       const m=chicks.filter(c=>c.farm===p.farm&&c.cage===p.cage),k=r=>m.filter(c=>c.weaning_result===r).length;
       return `<div class="item" style="--h:${hue(p.farm,p.cage)}"><div class="row"><b>${FN[p.farm]}، ${esc(p.cage)}</b>${owner()?`<span><button onclick="edit('pairs',${i})">تعديل / مسح</button></span>`:''}</div>الذكر: ${p.male?esc(maleName(p.male)):'مفيش'}<br>الأنثى: ${esc(femaleName(p))}<div class="mut">الإنتاج ${m.length}، في الانتظار ${k(null)}، تم الفطام ${k('تم الفطام')}، مات ${k('مات')}</div>${p.notes?`<div class="mut">${esc(p.notes)}</div>`:''}</div>`}).join('');
   }else if(tab=='males'){
-    h=`<div class="row"><h1>الدكرة</h1>${owner()?`<button class="go" onclick="edit('males')">إضافة دكر</button>`:''}</div>${farmBar()}<input type="search" placeholder="بحث عن دكر" value="${esc(mq)}" oninput="mq=this.value;$('#mlist').innerHTML=males()"><div id="mlist">${males()}</div>`;
+    h=`<div class="row"><h1>الذكور</h1>${owner()?`<button class="go" onclick="edit('males')">إضافة ذكر</button>`:''}</div>${farmBar()}<input type="search" placeholder="بحث عن ذكر" value="${esc(mq)}" oninput="mq=this.value;$('#mlist').innerHTML=males()"><div id="mlist">${males()}</div>`;
   }else if(tab=='chicks'){
     h=`<div class="row"><h1>الإنتاج</h1><button class="go" onclick="edit('chicks')">إضافة زغلول</button>${owner()?'<button onclick="sellMany()">بيع أكتر من زغلول</button>':''}</div>${farmBar()}${canSet()?`<p><button onclick="edit('farms')">إضافة مزرعة</button></p>`:''}<div class="stats"><div>إجمالي إنتاج ${farm?esc(FN[farm]):'كل المزارع'}<b>${D.chicks.filter(inFarm).length}</b></div></div><select onchange="filter=this.value;render()">${[['wait','في الانتظار'],['all','الكل'],['تم الفطام','تم الفطام'],['مات','مات'],['sold','اتباع']].map(([v,l])=>`<option value="${v}" ${filter==v?'selected':''}>${l}</option>`).join('')}</select><input type="search" placeholder="بحث: دبلة، قفص، نوع، لون" value="${esc(q)}" oninput="q=this.value;refreshList()"><div id="list">${rows()}</div>`;
   }else if(tab=='settings'){
@@ -126,7 +131,7 @@ function render(){
     tx.map(t=>`<div class="item" style="--h:${t.kind=='بيع'?150:8}"><div class="row"><b>${esc(t.kind)}: ${Number(t.amount).toLocaleString('en')} جنيه</b><button onclick="edit('transactions',${t.id})">تعديل</button></div>${esc(t.description)}<div class="mut">${t.tx_date||''}</div></div>`).join('');
   }
   if(tab!='settings')h=seasonBar()+h+`<p><button onclick="exportX('${tab}')">تصدير الصفحة دي Excel</button></p>`;
-  app.dataset.tab=tab;app.innerHTML=h+'<nav>'+[['home','اللوحة'],['pairs','الأزواج'],['males','الدكرة'],['chicks','الإنتاج'],['transactions','الحسابات'],['reports','تقارير']].filter(x=>owner()||x[0]!='transactions').map(([k,l])=>`<button class="${tab==k?'on':''}" onclick="tab='${k}';render();scrollTo(0,0)">${l}</button>`).join('')+'</nav>';
+  document.body.dataset.tab=tab;app.innerHTML=h+'<nav>'+[['home','اللوحة'],['pairs','الأزواج'],['males','الذكور'],['chicks','الإنتاج'],['transactions','الحسابات'],['reports','تقارير']].filter(x=>owner()||x[0]!='transactions').map(([k,l])=>`<button class="${tab==k?'on':''}" onclick="tab='${k}';render();scrollTo(0,0)">${l}</button>`).join('')+'</nav>';
 }
 async function wean(id,v){
   if(!confirm(`تسجيل «${v}»؟`))return;
@@ -249,7 +254,7 @@ function sheets(){
   return {
     home:['اللوحة',D.farms.map(x=>x.id).flatMap(f=>Object.values(group(yes.filter(c=>c.farm===f),c=>c.species+'|'+c.strain)).map(a=>({'المزرعة':FN[f],'النوع':a[0].species,'السلالة':a[0].strain,'الإجمالي':a.length,'مات':dead(a)})))],
     pairs:['الأزواج',D.pairs.filter(farmOk).map(p=>({'المزرعة':FN[p.farm],'القفص':p.cage,'الذكر':p.male?maleName(p.male):'','الأنثى':femaleName(p),'النوع':p.species,'السلالة':p.strain,'ملاحظات':p.notes}))],
-    males:['الدكرة',D.mat.filter(farmOk).map(m=>({'الدكر':maleName(m.male),'المزرعة':FN[m.farm],'القفص':m.cage,'من':m.start_date,'إلى':m.end_date}))],
+    males:['الذكور',D.mat.filter(farmOk).map(m=>({'الذكر':maleName(m.male),'المزرعة':FN[m.farm],'القفص':m.cage,'من':m.start_date,'إلى':m.end_date}))],
     chicks:['الإنتاج',yes.filter(farmOk).map(c=>({'المزرعة':FN[c.farm],'القفص':c.cage,'تاريخ الفقس':c.hatch_date,'رقم الدبلة':c.ring_no,'لون الدبلة':c.ring_color,'النوع':c.species,'السلالة':c.strain,'الأب':c.father,'الفطام':c.weaning_result||'في الانتظار','ميعاد الفطام':c.weaning_date,'تاريخ البيع':c.sold_date,'ملاحظات':c.notes}))],
     transactions:['الحسابات',D.tx.map(t=>({'التاريخ':t.tx_date,'النوع':t.kind,'الوصف':t.description,'المبلغ':Number(t.amount)}))],
     reports:['التقارير',[...Object.entries(group(yes,c=>c.hatch_date.slice(0,7))).sort().map(([m,a])=>({'البند':'إنتاج الشهر','الشهر':m,'القيمة':a.length})),
@@ -272,7 +277,7 @@ const F={
   pairs:()=>[['farm','المزرعة',D.farms.map(f=>[f.id,f.name]),1],['cage','القفص','text',1],['female','الأنثى'],['species','النوع',['',...Object.keys(STRAINS)]],['strain','السلالة',['']],['notes','ملاحظات']],
   chicks:()=>[['place','القفص',D.pairs.map(p=>[p.farm+'|'+p.cage,`${FN[p.farm]}، ${p.cage}`]),1],['hatch_date','تاريخ الفقس','date',1],['ring_no','رقم الدبلة'],['ring_color','لون الدبلة',['',...D.cfg.ring_colors]],['species','النوع',['',...Object.keys(STRAINS)]],['strain','السلالة',['']],['father','الأب (بيتملي لوحده)',['',...D.males.map(m=>[m.code,maleName(m.code)])]],['weaning_result','الفطام',['','تم الفطام','مات']],['sold_date','تاريخ البيع','date'],['notes','ملاحظات']],
   transactions:()=>[['tx_date','التاريخ','date'],['kind','النوع',['بيع','مصروف'],1],['description','الوصف'],['amount','المبلغ (جنيه)','number',1]],
-  males:()=>[['code','كود الدكر أو دبلته','text',1],['description','الوصف']],
+  males:()=>[['code','كود الذكر أو دبلته','text',1],['description','الوصف']],
   settings:()=>[['ring_colors','ألوان الدبل (افصل بفاصلة)'],['weaning_days','أيام الفطام الافتراضية','number',1]],
   seasons:()=>[['name','اسم الموسم (مثلًا 2028-2029)','text',1],['start_date','بداية الموسم','date',1],['end_date','نهاية الموسم','date',1]],
   farms:()=>[['name','اسم المزرعة','text',1]],
