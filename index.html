@@ -98,6 +98,15 @@ function chick(c){
   ${w?`<span><button class="go" onclick="wean(${c.id},'تم الفطام')">تم الفطام</button> <button class="del" onclick="wean(${c.id},'مات')">مات</button></span>`:''}</div></div>`;
 }
 const inSeason=d=>{const x=D.seasons.find(x=>x.id===season);return !x||(d&&d>=x.start_date&&d<=x.end_date)};
+function seasonLeft(){
+  const t=today(),x=D.seasons.find(x=>x.start_date<=t&&x.end_date>=t);
+  if(!x)return '<div class="item">النهاردة مش داخل أي موسم. حدد المواسم من الإعدادات.</div>';
+  const now=new Date(t+'T00:00:00Z'),end=new Date(x.end_date+'T00:00:00Z');
+  const plus=n=>{const y=now.getUTCFullYear(),m=now.getUTCMonth()+n,last=new Date(Date.UTC(y,m+1,0)).getUTCDate();return new Date(Date.UTC(y,m,Math.min(now.getUTCDate(),last)))};
+  let m=0;while(plus(m+1)<=end)m++;
+  const d=Math.round((end-plus(m))/864e5);
+  return `<div class="item"><b>باقي على انتهاء موسم ${esc(x.name)}: ${m?m+' شهر و ':''}${d} يوم</b><div class="mut">من ${x.start_date} إلى ${x.end_date}</div></div>`;
+}
 function seasonBar(){
   // current first, then newer, then older
   const t=today(),a=D.seasons,list=[...a.filter(x=>x.end_date>=t),...a.filter(x=>x.end_date<t).reverse()];
@@ -115,7 +124,7 @@ function render(){
     h=`<div class="row"><h1>مزرعة الطيور</h1><span>${S.user.id==='7e89b38f-947d-4b75-8953-834623cf6dc2'?'<button onclick="addUser()">👤＋ إضافة يوزر</button> ':''}<button onclick="password()">تغيير الباسورد</button> <button onclick="S=null;store.set();login()">خروج</button></span></div><div class="stats">
     ${stat('عدد الأزواج',pairs.length,"open_('pairs')")}${stat('إجمالي الإنتاج',chicks.length,"show('all')")}${stat('في الانتظار',wait.length,"show('wait')")}${stat('تم الفطام',n('تم الفطام'),"show('تم الفطام')")}${stat('مات',n('مات'),"show('مات')")}${stat('اتباع',chicks.filter(c=>c.sold_date).length,"show('sold')")}${stat('نسبة النفوق',(chicks.length?n('مات')/chicks.length*100:0).toFixed(1)+'%')}${owner()?stat('صافي الحسابات (جنيه)',(sum('بيع')-sum('مصروف')).toLocaleString('en'),"open_('transactions')"):''}</div>
     ${alerts(wait)}${summary()}<h2>فطام مستحق</h2>${due.map(chick).join('')||'<p class="mut">مفيش فطام مستحق دلوقتي.</p>'}<h2>أقرب فطام</h2>${next.map(chick).join('')||'<p class="mut">مفيش.</p>'}
-    <p><button onclick="exportX()">تصدير كل الصفحات Excel</button></p>${canSet()?`<p><button onclick="open_('settings')">⚙ الإعدادات</button></p>`:''}`;
+    <p><button onclick="exportX()">تصدير كل الصفحات Excel</button></p>`;
   }else if(tab=='pairs'){
     h=`<div class="row"><h1>الأزواج</h1>${owner()?`<button class="go" onclick="edit('pairs')">إضافة زوج</button>`:''}</div>`+farmBar()+pairs.map((p,i)=>{
       if(!inFarm(p))return '';
@@ -140,6 +149,8 @@ function render(){
   }
   if(tab!='settings')h=seasonBar()+h+`<p><button onclick="exportX('${tab}')">تصدير الصفحة دي Excel</button></p>`;
   h=`<p class="mut" style="margin:0;text-align:center"><b>${new Date().toLocaleDateString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',weekday:'long',day:'numeric',month:'long',year:'numeric'})}</b></p>`+h;
+  if(tab=='home')h=h.replace('<div class="row"><h1>',seasonLeft()+'<div class="row"><h1>');
+  if(tab=='home'&&canSet())h=`<div style="text-align:left"><button onclick="open_('settings')">⚙ الإعدادات</button></div>`+h;
   document.body.dataset.tab=tab;app.innerHTML=h+'<nav>'+[['home','اللوحة'],['pairs','الأزواج'],['males','الذكور'],['chicks','الإنتاج'],['transactions','الحسابات'],['reports','تقارير']].filter(x=>owner()||x[0]!='transactions').map(([k,l])=>`<button class="${tab==k?'on':''}" onclick="tab='${k}';render();scrollTo(0,0)">${l}</button>`).join('')+'</nav>';
 }
 async function wean(id,v){
