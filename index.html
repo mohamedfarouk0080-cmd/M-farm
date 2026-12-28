@@ -38,6 +38,7 @@ nav button{background:transparent;color:#fff}nav .on{background:#ffc83d;color:#1
 .badge{display:inline-block;background:#f0a500;color:#000;border-radius:6px;padding:0 10px;font-weight:700}
 body::after{content:"";position:fixed;inset:0;background:var(--art,none) no-repeat center/min(85vw,520px);opacity:.14;pointer-events:none;z-index:1}
 nav{z-index:2}
+.logo{width:150px;height:150px;margin:8px auto;border-radius:50%;border:4px solid var(--main);background:#fff var(--art,none) center/cover no-repeat;box-shadow:0 3px 10px #0004}
 </style></head><body><main id="app"></main><dialog id="dlg"></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
@@ -157,7 +158,9 @@ function render(){
     const head=`<div class="row"><h1>الإعدادات</h1><button onclick="open_('home')">رجوع</button></div>`;
     h=head+`<h2>حسابي</h2><div class="item">${esc(shortName(S.user.email))}<br><button class="go" onclick="password()">تغيير الباسورد</button></div>`+(owner()?`<h2>اليوزرات</h2><button class="go" onclick="addUser()">إضافة يوزر</button><div id="users">بيحمّل...</div>`:'')+(canSet()?h.slice(head.length):'');
   }
-  document.body.dataset.tab=tab;document.body.style.setProperty('--art',artUrl(tab));app.innerHTML=h+'<nav>'+[['home','اللوحة'],['pairs','الأزواج'],['males','الذكور'],['chicks','الإنتاج'],['transactions','الحسابات'],['reports','تقارير']].filter(x=>owner()||x[0]!='transactions').map(([k,l])=>`<button class="${tab==k?'on':''}" onclick="tab='${k}';render();scrollTo(0,0)">${l}</button>`).join('')+'</nav>';
+  if(ART[tab])h=h.replace('</p>','</p><div class="logo" aria-hidden="true"></div>');
+  document.body.dataset.tab=tab;document.body.style.setProperty('--art',artUrl(tab));
+  if(typeof Image!=='undefined'){const k=tab,img=new Image();img.onload=()=>{if(tab===k)document.body.style.setProperty('--art',`url("bg-${k}.jpg")`)};img.src=`bg-${k}.jpg`}app.innerHTML=h+'<nav>'+[['home','اللوحة'],['pairs','الأزواج'],['males','الذكور'],['chicks','الإنتاج'],['transactions','الحسابات'],['reports','تقارير']].filter(x=>owner()||x[0]!='transactions').map(([k,l])=>`<button class="${tab==k?'on':''}" onclick="tab='${k}';render();scrollTo(0,0)">${l}</button>`).join('')+'</nav>';
   if(tab=='settings'&&owner())loadUsers();
 }
 async function wean(id,v){
