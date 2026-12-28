@@ -30,6 +30,8 @@ main button:not(.go):not(.del),main select,main input{border-color:var(--main)}
 .item,main .stats div{border-color:var(--main)}.item{border-inline-start-color:var(--main)}
 nav{background:#14232b;border-top:3px solid #ffc83d;box-shadow:0 -4px 14px #0006;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
 nav button{background:transparent;color:#fff}nav .on{background:#ffc83d;color:#14232b;font-weight:700}
+.item.sale,.item.exp{border-color:var(--c);border-inline-start-color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--card))}
+.sale{--c:#1d8a3c}.exp{--c:#c0392b}.item.sale b,.item.exp b{color:var(--c)}
 </style></head><body><main id="app"></main><dialog id="dlg"></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
@@ -37,7 +39,7 @@ const URL_='https://cqwquejwlebufudncpia.supabase.co',KEY='sb_publishable_NqfqYy
 const $=s=>document.querySelector(s),app=$('#app'),dlg=$('#dlg');
 const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const store={get(){try{return JSON.parse(localStorage.farm)}catch{return null}},set(v){try{v?localStorage.farm=JSON.stringify(v):localStorage.removeItem('farm')}catch{}}};
-let S=store.get(),D,tab='home',filter='wait',q='',mq='',farm=0,season=0;
+let S=store.get(),D,tab='home',money='',filter='wait',q='',mq='',farm=0,season=0;
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
 
 async function auth(type,body){
@@ -128,7 +130,8 @@ function render(){
     h='<h1>التقارير</h1>'+report();
   }else{
     h=`<div class="row"><h1>الحسابات</h1><button class="go" onclick="edit('transactions')">إضافة حركة</button></div><div class="stats">${stat('المبيعات',sum('بيع').toLocaleString('en'))}${stat('المصروفات',sum('مصروف').toLocaleString('en'))}</div>`+
-    tx.map(t=>`<div class="item" style="--h:${t.kind=='بيع'?150:8}"><div class="row"><b>${esc(t.kind)}: ${Number(t.amount).toLocaleString('en')} جنيه</b><button onclick="edit('transactions',${t.id})">تعديل</button></div>${esc(t.description)}<div class="mut">${t.tx_date||''}</div></div>`).join('');
+    `<p>${[['','الكل'],['بيع','المبيعات'],['مصروف','المصروفات']].map(([v,l])=>`<button class="${money==v?'go':''}" onclick="money='${v}';render()">${l}</button>`).join(' ')}</p>`+
+    tx.filter(t=>!money||t.kind===money).map(t=>`<div class="item ${t.kind=='بيع'?'sale':'exp'}"><div class="row"><b>${esc(t.kind)}: ${Number(t.amount).toLocaleString('en')} جنيه</b><button onclick="edit('transactions',${t.id})">تعديل</button></div>${esc(t.description)}<div class="mut">${t.tx_date||''}</div></div>`).join('');
   }
   if(tab!='settings')h=seasonBar()+h+`<p><button onclick="exportX('${tab}')">تصدير الصفحة دي Excel</button></p>`;
   h=`<p class="mut" style="margin:0;text-align:center"><b>${new Date().toLocaleDateString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',weekday:'long',day:'numeric',month:'long',year:'numeric'})}</b></p>`+h;
