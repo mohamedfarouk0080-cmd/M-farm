@@ -36,6 +36,8 @@ nav button{background:transparent;color:#fff}nav .on{background:#ffc83d;color:#1
 .item.due{border:3px solid #f0a500;border-inline-start-width:10px;background:color-mix(in srgb,#ffc107 30%,var(--card))}
 .item.due.noring{background:color-mix(in srgb,#e53935 15%,var(--card))}
 .badge{display:inline-block;background:#f0a500;color:#000;border-radius:6px;padding:0 10px;font-weight:700}
+body::after{content:"";position:fixed;inset:0;background:var(--art,none) no-repeat center/min(85vw,520px);opacity:.14;pointer-events:none;z-index:1}
+nav{z-index:2}
 </style></head><body><main id="app"></main><dialog id="dlg"></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script>
@@ -74,7 +76,7 @@ async function load(){
   }catch(e){if(S)app.innerHTML=`<p id="msg">مقدرتش أحمّل البيانات. اتأكد من النت واضغط إعادة المحاولة.<br>${esc(e.message)}</p><button onclick="load()">إعادة المحاولة</button>`}
 }
 function login(){
-  dlg.close();delete document.body.dataset.tab;D=null;
+  dlg.close();delete document.body.dataset.tab;document.body.style.removeProperty('--art');D=null;
   app.innerHTML=`<h1>مزرعة الطيور</h1><form id="lf"><label>اسم المستخدم أو الإيميل<input name="email" type="text" autocapitalize="none" autocomplete="username" required></label><label>كلمة السر<input name="password" type="password" required></label><button class="go">دخول</button><p id="msg"></p></form>`;
   $('#lf').onsubmit=async e=>{e.preventDefault();
     try{const f=Object.fromEntries(new FormData(e.target));f.email=f.email.trim().toLowerCase();if(!f.email.includes('@'))f.email+='@mfarm.local';await auth('password',f);load()}
@@ -110,7 +112,7 @@ function seasonLeft(){
 function seasonBar(){
   // current first, then newer, then older
   const t=today(),a=D.seasons,list=[...a.filter(x=>x.end_date>=t),...a.filter(x=>x.end_date<t).reverse()];
-  return `<p>الموسم: <select onchange="season=Number(this.value);render()">${list.map(x=>`<option value="${x.id}" ${season===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="0" ${season===0?'selected':''}>كل المواسم</option></select> ${canSet()?`<button onclick="edit('seasons')">إضافة موسم</button>`:''}</p>`;
+  return `<p>الموسم: <select onchange="season=Number(this.value);render()">${list.map(x=>`<option value="${x.id}" ${season===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="0" ${season===0?'selected':''}>كل المواسم</option></select></p>`;
 }
 function render(){
   D.chicks=D.allChicks.filter(c=>inSeason(c.hatch_date));D.tx=D.allTx.filter(t=>inSeason(t.tx_date));
@@ -121,7 +123,7 @@ function render(){
   let h='';
   if(tab=='home'){
     const due=wait.filter(c=>c.days_left<=0),next=wait.filter(c=>c.days_left>0).slice(0,3);
-    h=`<div class="row"><h1>مزرعة الطيور</h1><span>${S.user.id==='7e89b38f-947d-4b75-8953-834623cf6dc2'?'<button onclick="addUser()">👤＋ إضافة يوزر</button> ':''}<button onclick="password()">تغيير الباسورد</button> <button onclick="S=null;store.set();login()">خروج</button></span></div><div class="stats">
+    h=`<div class="row"><h1>مزرعة الطيور</h1><span><button onclick="S=null;store.set();login()">خروج</button></span></div><div class="stats">
     ${stat('عدد الأزواج',pairs.length,"open_('pairs')")}${stat('إجمالي الإنتاج',chicks.length,"show('all')")}${stat('في الانتظار',wait.length,"show('wait')")}${stat('تم الفطام',n('تم الفطام'),"show('تم الفطام')")}${stat('مات',n('مات'),"show('مات')")}${stat('اتباع',chicks.filter(c=>c.sold_date).length,"show('sold')")}${stat('نسبة النفوق',(chicks.length?n('مات')/chicks.length*100:0).toFixed(1)+'%')}${owner()?stat('صافي الحسابات (جنيه)',(sum('بيع')-sum('مصروف')).toLocaleString('en'),"open_('transactions')"):''}</div>
     ${alerts(wait)}${summary()}<h2>فطام مستحق</h2>${due.map(chick).join('')||'<p class="mut">مفيش فطام مستحق دلوقتي.</p>'}<h2>أقرب فطام</h2>${next.map(chick).join('')||'<p class="mut">مفيش.</p>'}
     <p><button onclick="exportX()">تصدير كل الصفحات Excel</button></p>`;
@@ -133,7 +135,7 @@ function render(){
   }else if(tab=='males'){
     h=`<div class="row"><h1>الذكور</h1>${owner()?`<button class="go" onclick="edit('males')">إضافة ذكر</button>`:''}</div>${farmBar()}<input type="search" placeholder="بحث عن ذكر" value="${esc(mq)}" oninput="mq=this.value;$('#mlist').innerHTML=males()"><div id="mlist">${males()}</div>`;
   }else if(tab=='chicks'){
-    h=`<div class="row"><h1>الإنتاج</h1><button class="go" onclick="edit('chicks')">إضافة زغلول</button>${owner()?'<button onclick="sellMany()">بيع أكتر من زغلول</button>':''}</div>${farmBar()}${canSet()?`<p><button onclick="edit('farms')">إضافة مزرعة</button></p>`:''}<div class="stats"><div>إجمالي إنتاج ${farm?esc(FN[farm]):'كل المزارع'}<b>${D.chicks.filter(inFarm).length}</b></div></div><select onchange="filter=this.value;render()">${[['wait','في الانتظار'],['all','الكل'],['تم الفطام','تم الفطام'],['مات','مات'],['sold','اتباع']].map(([v,l])=>`<option value="${v}" ${filter==v?'selected':''}>${l}</option>`).join('')}</select><input type="search" placeholder="بحث: دبلة، قفص، نوع، لون" value="${esc(q)}" oninput="q=this.value;refreshList()"><div id="list">${rows()}</div>`;
+    h=`<div class="row"><h1>الإنتاج</h1><button class="go" onclick="edit('chicks')">إضافة زغلول</button>${owner()?'<button onclick="sellMany()">بيع أكتر من زغلول</button>':''}</div>${farmBar()}<div class="stats"><div>إجمالي إنتاج ${farm?esc(FN[farm]):'كل المزارع'}<b>${D.chicks.filter(inFarm).length}</b></div></div><select onchange="filter=this.value;render()">${[['wait','في الانتظار'],['all','الكل'],['تم الفطام','تم الفطام'],['مات','مات'],['sold','اتباع']].map(([v,l])=>`<option value="${v}" ${filter==v?'selected':''}>${l}</option>`).join('')}</select><input type="search" placeholder="بحث: دبلة، قفص، نوع، لون" value="${esc(q)}" oninput="q=this.value;refreshList()"><div id="list">${rows()}</div>`;
   }else if(tab=='settings'){
     h=`<div class="row"><h1>الإعدادات</h1><button onclick="open_('home')">رجوع</button></div><h2>الأنواع والسلالات</h2><button class="go" onclick="edit('species')">إضافة نوع</button>`+
     D.species.map((x,i)=>`<div class="item"><div class="row"><b>${esc(x.name)}</b><button onclick="edit('species',${i})">تعديل / مسح</button></div>الفطام بعد ${x.weaning_days} يوم<div class="mut">${x.strains.map(esc).join('، ')}</div></div>`).join('')+
@@ -150,8 +152,13 @@ function render(){
   if(tab!='settings')h=seasonBar()+h+`<p><button onclick="exportX('${tab}')">تصدير الصفحة دي Excel</button></p>`;
   h=`<p class="mut" style="margin:0;text-align:center"><b>${new Date().toLocaleDateString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',weekday:'long',day:'numeric',month:'long',year:'numeric'})}</b></p>`+h;
   if(tab=='home')h=h.replace('<div class="row"><h1>',seasonLeft()+'<div class="row"><h1>');
-  if(tab=='home'&&canSet())h=`<div style="text-align:left"><button onclick="open_('settings')">⚙ الإعدادات</button></div>`+h;
-  document.body.dataset.tab=tab;app.innerHTML=h+'<nav>'+[['home','اللوحة'],['pairs','الأزواج'],['males','الذكور'],['chicks','الإنتاج'],['transactions','الحسابات'],['reports','تقارير']].filter(x=>owner()||x[0]!='transactions').map(([k,l])=>`<button class="${tab==k?'on':''}" onclick="tab='${k}';render();scrollTo(0,0)">${l}</button>`).join('')+'</nav>';
+  if(tab=='home')h=`<div style="text-align:left"><button onclick="open_('settings')">⚙ الإعدادات</button></div>`+h;
+  if(tab=='settings'){
+    const head=`<div class="row"><h1>الإعدادات</h1><button onclick="open_('home')">رجوع</button></div>`;
+    h=head+`<h2>حسابي</h2><div class="item">${esc(shortName(S.user.email))}<br><button class="go" onclick="password()">تغيير الباسورد</button></div>`+(owner()?`<h2>اليوزرات</h2><button class="go" onclick="addUser()">إضافة يوزر</button><div id="users">بيحمّل...</div>`:'')+(canSet()?h.slice(head.length):'');
+  }
+  document.body.dataset.tab=tab;document.body.style.setProperty('--art',artUrl(tab));app.innerHTML=h+'<nav>'+[['home','اللوحة'],['pairs','الأزواج'],['males','الذكور'],['chicks','الإنتاج'],['transactions','الحسابات'],['reports','تقارير']].filter(x=>owner()||x[0]!='transactions').map(([k,l])=>`<button class="${tab==k?'on':''}" onclick="tab='${k}';render();scrollTo(0,0)">${l}</button>`).join('')+'</nav>';
+  if(tab=='settings'&&owner())loadUsers();
 }
 async function wean(id,v){
   if(!confirm(`تسجيل «${v}»؟`))return;
@@ -214,7 +221,7 @@ function addUser(){
   dlg.querySelector('form').onsubmit=async e=>{e.preventDefault();const body=JSON.stringify(Object.fromEntries(new FormData(e.target))),btn=e.target.querySelector('.go');btn.disabled=true;
     try{await api('settings?select=id');
       const r=await fetch(URL_+'/functions/v1/add-user',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+S.access_token,'Content-Type':'application/json'},body});
-      const j=await r.json();if(!r.ok)throw Error(j.message||j.msg);dlg.close();alert('اليوزر اتضاف')}
+      const j=await r.json();if(!r.ok)throw Error(j.message||j.msg);dlg.close();alert('اليوزر اتضاف');loadUsers()}
     catch(x){btn.disabled=false;alert('ما اتضافش: '+x.message)}};
   dlg.showModal();
 }
@@ -292,6 +299,30 @@ function ring(id){
     try{await api('chicks?id=eq.'+id,'PATCH',{ring_no:no,ring_color:f.get('ring_color')||null});dlg.close();await load()}catch(x){alert('ما اتحفظش: '+x.message)}};
   dlg.showModal();
 }
+const shortName=e=>String(e||'').replace('@mfarm.local','');
+let USERS=[];
+async function userApi(body){
+  await api('settings?select=id');
+  const r=await fetch(URL_+'/functions/v1/add-user',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+S.access_token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json();if(!r.ok)throw Error(j.message||j.msg);return j;
+}
+async function loadUsers(){
+  let h;
+  try{USERS=(await userApi({action:'list'})).users;
+    h=USERS.filter(u=>u.id!==S.user.id).map(u=>`<div class="item"><b>${esc(shortName(u.email))}</b> ${u.banned?'<span class="badge">مقفول</span>':''}<div><button onclick="userAct('password','${u.id}')">تغيير الباسورد</button> <button onclick="userAct('ban','${u.id}')">${u.banned?'فتح الحساب':'قفل الحساب'}</button> <button class="del" onclick="userAct('delete','${u.id}')">مسح</button></div></div>`).join('')||'<p class="mut">مفيش يوزرات تانية.</p>';
+  }catch(e){h=`<p class="mut">مقدرتش أحمّل اليوزرات: ${esc(e.message)}</p>`}
+  const el=$('#users');if(el)el.innerHTML=h;
+}
+async function userAct(action,id){
+  const u=USERS.find(x=>x.id===id),n=shortName(u.email);
+  if(action==='password'){
+    dlg.innerHTML=`<form><h2>باسورد جديد لـ ${esc(n)}</h2><label>الباسورد (8 على الأقل)<input name="password" type="password" minlength="8" autocomplete="new-password" required></label><div class="row"><button class="go">حفظ</button><button type="button" onclick="dlg.close()">إلغاء</button></div></form>`;
+    dlg.querySelector('form').onsubmit=async e=>{e.preventDefault();try{await userApi({action,id,password:new FormData(e.target).get('password')});dlg.close();alert('الباسورد اتغير')}catch(x){alert('ما اتغيرش: '+x.message)}};
+    return dlg.showModal();
+  }
+  if(!confirm(action==='delete'?`تمسح اليوزر ${n} نهائيًا؟`:u.banned?`تفتح حساب ${n}؟`:`تقفل حساب ${n}؟`))return;
+  try{await userApi({action,id,on:!u.banned});await loadUsers()}catch(e){alert(e.message)}
+}
 async function exportX(page){
   if(!window.XLSX)return alert('مكتبة التصدير ما حمّلتش، اتأكد من النت واعمل تحديث للصفحة');
   const all=sheets(),keys=page?[page]:Object.keys(all).filter(k=>owner()||k!='transactions');
@@ -302,6 +333,29 @@ async function exportX(page){
 let STRAINS={};
 const FN={1:'محمد',2:'مصطفي'};
 const canSet=()=>owner()||S.user.email==='mostafa@mfarm.local';
+const G=(x,y,k,flip,body)=>`<g transform="translate(${x} ${y}) scale(${flip?-k:k} ${k})">${body}</g>`;
+const feet='<path d="M-5 68v22M28 66v22" stroke="#d9a07a" stroke-width="9" stroke-linecap="round"/>';
+const budgie=(x,y,k,c,face,flip,cere='#2f6fd6')=>G(x,y,k,flip,
+  `<path d="M-30 35L-112 130L-88 138L-8 62Z" fill="#22508f"/><ellipse cx="0" cy="18" rx="50" ry="62" transform="rotate(25)" fill="${c}"/>`+
+  `<path d="M-42 -8Q8 -12 24 38Q-18 70 -62 74Q-60 20 -42 -8Z" fill="#f4f1e4"/><path d="M-36 6q14 8 30 4M-45 22q18 10 42 6M-50 39q18 10 40 7M-52 55q14 7 28 4" stroke="#222" stroke-width="6" fill="none"/>`+
+  `<circle cx="22" cy="-52" r="53" fill="${face}"/><path d="M-30 -62Q-8 -122 48 -104Q74 -94 75 -70Q48 -86 32 -76Q8 -62 -4 -20Q-34 -30 -30 -62Z" fill="${face}"/>`+
+  `<path d="M-22 -72q12 -3 20 4M-12 -92q12 -2 19 7M6 -105q10 0 14 10M-27 -50q12 -1 19 7" stroke="#222" stroke-width="4" fill="none"/>`+
+  `<circle cx="46" cy="-64" r="7" fill="#111"/><circle cx="48" cy="-66" r="2.5" fill="#fff"/><path d="M28 -80q22 -10 42 6" stroke="${face}" stroke-width="10" fill="none"/>`+
+  `<ellipse cx="68" cy="-48" rx="11" ry="9" fill="${cere}"/><path d="M62 -41Q82 -40 72 -20Q60 -26 62 -41Z" fill="#d99a3d"/>`+
+  `<circle cx="34" cy="-13" r="6" fill="#111"/><circle cx="52" cy="-19" r="6" fill="#111"/><circle cx="14" cy="-12" r="6" fill="#111"/><path d="M44 -34l10 8" stroke="#5a48c8" stroke-width="8" stroke-linecap="round"/>`+feet);
+const small=(x,y,k,c,face,wing,extra='',flip)=>G(x,y,k,flip,`<path d="M-30 30L-85 90L-45 72Z" fill="${wing}"/><ellipse rx="48" ry="55" fill="${c}"/><circle cx="22" cy="-55" r="38" fill="${face}"/>${extra}<circle cx="34" cy="-62" r="10" fill="#fff"/><circle cx="35" cy="-62" r="6" fill="#111"/><path d="M52 -62Q84 -48 56 -28Q48 -42 52 -62Z" fill="#d9483b"/><ellipse cx="-12" cy="6" rx="28" ry="38" fill="${wing}"/>`+feet);
+const egg=(x,y)=>`<g transform="translate(${x} ${y})"><circle cy="-30" r="40" fill="#f3d9a0"/><path d="M-20 -66q8 -16 14 0q6 -18 14 0q8 -12 12 4" stroke="#d8b56a" stroke-width="6" fill="none"/><circle cx="-16" cy="-38" r="6" fill="#111"/><circle cx="16" cy="-38" r="6" fill="#111"/><ellipse cy="-27" rx="11" ry="8" fill="#e59aa8"/><path d="M-9 -20Q0 2 9 -20Z" fill="#d99a3d"/><path d="M-52 0L-32 -14L-14 4L4 -14L22 4L38 -14L52 0Q52 70 0 70Q-52 70 -52 0Z" fill="#e8d5b0"/></g>`;
+const note=(x,y,r,c,n)=>`<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-130" y="-62" width="260" height="124" rx="10" fill="${c}"/><rect x="-116" y="-48" width="232" height="96" fill="none" stroke="#fff" stroke-width="4"/><circle r="34" fill="#fff"/><text y="12" font-size="34" font-weight="bold" text-anchor="middle" fill="${c}">${n}</text><text x="78" y="36" font-size="22" text-anchor="middle" fill="#fff">جنيه</text></g>`;
+const ART={
+  home:`<rect x="10" y="318" width="380" height="16" rx="8" fill="#c9925a"/>`+budgie(120,150,.85,'#3f8fd8','#f4f1e4')+small(300,235,.9,'#5cb84a','#f08a24','#2f8a3a')+
+    small(95,268,.55,'#8ed04b','#e5533d','#4fae3a')+small(215,262,.6,'#9a9a9a','#ffd23f','#6f6f6f','<path d="M10 -88Q0 -140 -20 -132Q8 -126 4 -88ZM24 -92Q24 -148 4 -150Q34 -136 36 -88Z" fill="#ffd23f"/><circle cx="24" cy="-46" r="11" fill="#f08a24"/>'),
+  pairs:budgie(122,215,.95,'#3f8fd8','#f4f1e4')+budgie(280,215,.95,'#8ed04b','#ffd23f',true,'#b98a5e')+`<rect x="20" y="298" width="360" height="18" rx="9" fill="#c9925a"/>`,
+  males:budgie(205,210,1.55,'#3f8fd8','#f4f1e4')+`<rect x="80" y="345" width="250" height="20" rx="10" fill="#c9925a"/>`,
+  chicks:egg(90,250)+egg(205,215)+egg(315,260),
+  transactions:note(175,150,-12,'#7b3fa0','200')+note(225,265,9,'#1d7a34','100'),
+  reports:`<path d="M60 330V230h60v100zM170 330V150h60v180zM280 330V80h60v250z" fill="#a83250"/>`
+};
+const artUrl=k=>ART[k]?`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">${ART[k]}</svg>`)}")`:'none';
 const owner=()=>S.user.id==='7e89b38f-947d-4b75-8953-834623cf6dc2';
 // [column, label, type or options, required]
 const F={
