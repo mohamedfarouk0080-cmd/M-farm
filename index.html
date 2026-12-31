@@ -93,9 +93,9 @@ function chick(c){
   const w=!c.weaning_result&&!c.sold_date;
   const noRing=!c.ring_no&&!c.sold_date&&c.weaning_result!=='مات',due=w&&c.days_left<=0;
   return `<div class="item ${noRing?'noring':''} ${due?'due':''}" style="--h:${hue(c.farm,c.cage)}">
-  <div class="row"><b>${farm&&tab!='home'?'':FN[c.farm]+'، '}${esc(c.cage)}، ${c.ring_no?'دبلة '+esc(c.ring_no)+' '+esc(c.ring_color):'من غير دبلة'}</b><span>${noRing?`<button class="go" onclick="ring(${c.id})">إضافة دبلة</button>`:''} <button onclick="edit('chicks',${c.id})">تعديل${owner()?' / مسح':''}</button></span></div>
+  <div class="row"><b>${farm&&tab!='home'?'':FN[c.farm]+'، '}${esc(c.cage)}، ${c.ring_no?'دبلة '+esc(c.ring_no)+' '+esc(c.ring_color):'من غير دبلة'}</b><span>${noRing?`<button class="go" onclick="ring(${c.id})">إضافة دبلة</button>`:''} <button onclick="edit('chicks',${c.id})">تعديل${canSet()?' / مسح':''}</button></span></div>
   ${due?'<span class="badge">⏰ ميعاد الفطام</span>':''}<div class="mut">${c.father?`الأب: ${esc(c.father)}. `:''}فقس ${c.hatch_date}. ${c.weaning_result==='مات'?'':`<b>العمر ${age(c.hatch_date)}</b>. `}${esc(c.species)} ${esc(c.strain)}</div>
-  ${c.sold_date?`<div><b>اتباع ${c.sold_date}</b></div>`:owner()&&c.weaning_result!=='مات'?`<button onclick="sell(${c.id})">بيع</button>`:''}
+  ${c.sold_date?`<div><b>اتباع ${c.sold_date}</b></div>`:canSet()&&c.weaning_result!=='مات'?`<button onclick="sell(${c.id})">بيع</button>`:''}
   <div class="row"><span>${w?(c.days_left>0?`باقي ${c.days_left} يوم (${c.weaning_date})`:c.days_left==0?'الفطام النهاردة':`متأخر ${-c.days_left} يوم عن الفطام`):esc(c.weaning_result||'')}</span>
   ${w?`<span><button class="go" onclick="wean(${c.id},'تم الفطام')">تم الفطام</button> <button class="del" onclick="wean(${c.id},'مات')">مات</button></span>`:''}</div></div>`;
 }
@@ -124,18 +124,18 @@ function render(){
   if(tab=='home'){
     const due=wait.filter(c=>c.days_left<=0),next=wait.filter(c=>c.days_left>0).slice(0,3);
     h=`<div class="row"><h1>مزرعة الطيور</h1><span><button onclick="S=null;store.set();login()">خروج</button></span></div><div class="stats">
-    ${stat('عدد الأزواج',pairs.length,"open_('pairs')")}${stat('إجمالي الإنتاج',chicks.length,"show('all')")}${stat('في الانتظار',wait.length,"show('wait')")}${stat('تم الفطام',n('تم الفطام'),"show('تم الفطام')")}${stat('مات',n('مات'),"show('مات')")}${stat('اتباع',chicks.filter(c=>c.sold_date).length,"show('sold')")}${stat('نسبة النفوق',(chicks.length?n('مات')/chicks.length*100:0).toFixed(1)+'%')}${owner()?stat('صافي الحسابات (جنيه)',(sum('بيع')-sum('مصروف')).toLocaleString('en'),"open_('transactions')"):''}</div>
+    ${stat('عدد الأزواج',pairs.length,"open_('pairs')")}${stat('إجمالي الإنتاج',chicks.length,"show('all')")}${stat('في الانتظار',wait.length,"show('wait')")}${stat('تم الفطام',n('تم الفطام'),"show('تم الفطام')")}${stat('مات',n('مات'),"show('مات')")}${stat('اتباع',chicks.filter(c=>c.sold_date).length,"show('sold')")}${stat('نسبة النفوق',(chicks.length?n('مات')/chicks.length*100:0).toFixed(1)+'%')}${canSet()?stat('صافي الحسابات (جنيه)',(sum('بيع')-sum('مصروف')).toLocaleString('en'),"open_('transactions')"):''}</div>
     ${alerts(wait)}${summary()}<h2>فطام مستحق</h2>${due.map(chick).join('')||'<p class="mut">مفيش فطام مستحق دلوقتي.</p>'}<h2>أقرب فطام</h2>${next.map(chick).join('')||'<p class="mut">مفيش.</p>'}
     <p><button onclick="exportX()">تصدير كل الصفحات Excel</button></p>`;
   }else if(tab=='pairs'){
-    h=`<div class="row"><h1>الأزواج</h1>${owner()?`<button class="go" onclick="edit('pairs')">إضافة زوج</button>`:''}</div>`+farmBar()+pairs.map((p,i)=>{
+    h=`<div class="row"><h1>الأزواج</h1>${canSet()?`<button class="go" onclick="edit('pairs')">إضافة زوج</button>`:''}</div>`+farmBar()+pairs.map((p,i)=>{
       if(!inFarm(p))return '';
       const m=chicks.filter(c=>c.farm===p.farm&&c.cage===p.cage),k=r=>m.filter(c=>c.weaning_result===r).length;
-      return `<div class="item" style="--h:${hue(p.farm,p.cage)}"><div class="row"><b>${FN[p.farm]}، ${esc(p.cage)}</b>${owner()?`<span><button onclick="edit('pairs',${i})">تعديل / مسح</button></span>`:''}</div>الذكر: ${p.male?esc(maleName(p.male)):'مفيش'}<br>الأنثى: ${esc(femaleName(p))}<div class="mut">الإنتاج ${m.length}، في الانتظار ${k(null)}، تم الفطام ${k('تم الفطام')}، مات ${k('مات')}</div>${p.notes?`<div class="mut">${esc(p.notes)}</div>`:''}</div>`}).join('');
+      return `<div class="item" style="--h:${hue(p.farm,p.cage)}"><div class="row"><b>${FN[p.farm]}، ${esc(p.cage)}</b>${canSet()?`<span><button onclick="edit('pairs',${i})">تعديل / مسح</button></span>`:''}</div>الذكر: ${p.male?esc(maleName(p.male)):'مفيش'}<br>الأنثى: ${esc(femaleName(p))}<div class="mut">الإنتاج ${m.length}، في الانتظار ${k(null)}، تم الفطام ${k('تم الفطام')}، مات ${k('مات')}</div>${p.notes?`<div class="mut">${esc(p.notes)}</div>`:''}</div>`}).join('');
   }else if(tab=='males'){
-    h=`<div class="row"><h1>الذكور</h1>${owner()?`<button class="go" onclick="edit('males')">إضافة ذكر</button>`:''}</div>${farmBar()}<input type="search" placeholder="بحث عن ذكر" value="${esc(mq)}" oninput="mq=this.value;$('#mlist').innerHTML=males()"><div id="mlist">${males()}</div>`;
+    h=`<div class="row"><h1>الذكور</h1>${canSet()?`<button class="go" onclick="edit('males')">إضافة ذكر</button>`:''}</div>${farmBar()}<input type="search" placeholder="بحث عن ذكر" value="${esc(mq)}" oninput="mq=this.value;$('#mlist').innerHTML=males()"><div id="mlist">${males()}</div>`;
   }else if(tab=='chicks'){
-    h=`<div class="row"><h1>الإنتاج</h1><button class="go" onclick="edit('chicks')">إضافة زغلول</button>${owner()?'<button onclick="sellMany()">بيع أكتر من زغلول</button>':''}</div>${farmBar()}<div class="stats"><div>إجمالي إنتاج ${farm?esc(FN[farm]):'كل المزارع'}<b>${D.chicks.filter(inFarm).length}</b></div></div><select onchange="filter=this.value;render()">${[['wait','في الانتظار'],['all','الكل'],['تم الفطام','تم الفطام'],['مات','مات'],['sold','اتباع']].map(([v,l])=>`<option value="${v}" ${filter==v?'selected':''}>${l}</option>`).join('')}</select><input type="search" placeholder="بحث: دبلة، قفص، نوع، لون" value="${esc(q)}" oninput="q=this.value;refreshList()"><div id="list">${rows()}</div>`;
+    h=`<div class="row"><h1>الإنتاج</h1><button class="go" onclick="edit('chicks')">إضافة زغلول</button>${canSet()?'<button onclick="sellMany()">بيع أكتر من زغلول</button>':''}</div>${farmBar()}<div class="stats"><div>إجمالي إنتاج ${farm?esc(FN[farm]):'كل المزارع'}<b>${D.chicks.filter(inFarm).length}</b></div></div><select onchange="filter=this.value;render()">${[['wait','في الانتظار'],['all','الكل'],['تم الفطام','تم الفطام'],['مات','مات'],['sold','اتباع']].map(([v,l])=>`<option value="${v}" ${filter==v?'selected':''}>${l}</option>`).join('')}</select><input type="search" placeholder="بحث: دبلة، قفص، نوع، لون" value="${esc(q)}" oninput="q=this.value;refreshList()"><div id="list">${rows()}</div>`;
   }else if(tab=='settings'){
     h=`<div class="row"><h1>الإعدادات</h1><button onclick="open_('home')">رجوع</button></div><h2>الأنواع والسلالات</h2><button class="go" onclick="edit('species')">إضافة نوع</button>`+
     D.species.map((x,i)=>`<div class="item"><div class="row"><b>${esc(x.name)}</b><button onclick="edit('species',${i})">تعديل / مسح</button></div>الفطام بعد ${x.weaning_days} يوم<div class="mut">${x.strains.map(esc).join('، ')}</div></div>`).join('')+
@@ -159,7 +159,7 @@ function render(){
   }
   if(ART[tab])h=h.replace('</p>','</p><div class="logo" aria-hidden="true"></div>');
   document.body.dataset.tab=tab;document.body.style.setProperty('--art',artUrl(tab));
-  if(typeof Image!=='undefined'){const k=tab,img=new Image();img.onload=()=>{if(tab===k)document.body.style.setProperty('--art',`url("bg-${k}.jpg")`)};img.src=`bg-${k}.jpg`}app.innerHTML=h+'<nav>'+[['home','اللوحة'],['pairs','الأزواج'],['males','الذكور'],['chicks','الإنتاج'],['transactions','الحسابات'],['reports','تقارير']].filter(x=>owner()||x[0]!='transactions').map(([k,l])=>`<button class="${tab==k?'on':''}" onclick="tab='${k}';render();scrollTo(0,0)">${l}</button>`).join('')+'</nav>';
+  if(typeof Image!=='undefined'){const k=tab,img=new Image();img.onload=()=>{if(tab===k)document.body.style.setProperty('--art',`url("bg-${k}.jpg")`)};img.src=`bg-${k}.jpg`}app.innerHTML=h+'<nav>'+[['home','اللوحة'],['pairs','الأزواج'],['males','الذكور'],['chicks','الإنتاج'],['transactions','الحسابات'],['reports','تقارير']].filter(x=>canSet()||x[0]!='transactions').map(([k,l])=>`<button class="${tab==k?'on':''}" onclick="tab='${k}';render();scrollTo(0,0)">${l}</button>`).join('')+'</nav>';
   if(tab=='settings'&&owner())loadUsers();
 }
 async function wean(id,v){
@@ -197,7 +197,7 @@ function report(){
   const bars=(title,o,sort)=>{const e=Object.entries(o).sort(sort||((a,b)=>b[0].localeCompare(a[0]))),max=Math.max(1,...e.map(x=>x[1]));
     return `<h2>${title}</h2>`+(e.map(([k,v])=>`<div>${esc(k)}: <b>${v.toLocaleString('en')}</b><div class="bar" style="width:${v/max*100}%"></div></div>`).join('')||'<p class="mut">مفيش بيانات.</p>')};
   const month=d=>d&&d.slice(0,7),money=k=>by(D.tx.filter(t=>t.kind===k),t=>month(t.tx_date),t=>Number(t.amount));
-  return bars('الإنتاج كل شهر (حسب الفقس)',by(D.chicks,c=>month(c.hatch_date),()=>1))+bars('أكتر قفص منتج',by(D.chicks,c=>FN[c.farm]+'، '+c.cage,()=>1),(a,b)=>b[1]-a[1])+(owner()?bars('المبيعات كل شهر',money('بيع'))+bars('المصروفات كل شهر',money('مصروف')):'');
+  return bars('الإنتاج كل شهر (حسب الفقس)',by(D.chicks,c=>month(c.hatch_date),()=>1))+bars('أكتر قفص منتج',by(D.chicks,c=>FN[c.farm]+'، '+c.cage,()=>1),(a,b)=>b[1]-a[1])+(canSet()?bars('المبيعات كل شهر',money('بيع'))+bars('المصروفات كل شهر',money('مصروف')):'');
 }
 function sell(id){
   const c=D.allChicks.find(x=>x.id===id);
@@ -219,7 +219,7 @@ function password(){
   dlg.showModal();
 }
 function addUser(){
-  dlg.innerHTML=`<form><h2>إضافة يوزر</h2><label>اسم المستخدم (إنجليزي) أو إيميل<input name="name" autocapitalize="none" autocomplete="off" required></label><label>الباسورد (8 على الأقل)<input name="password" type="password" minlength="8" autocomplete="new-password" required></label><p class="mut">اليوزر الجديد يسجل الإنتاج والفطام بس، من غير الحسابات والمسح.</p><div class="row"><button class="go">إضافة</button><button type="button" onclick="dlg.close()">إلغاء</button></div></form>`;
+  dlg.innerHTML=`<form><h2>إضافة يوزر</h2><label>اسم المستخدم (إنجليزي) أو إيميل<input name="name" autocapitalize="none" autocomplete="off" required></label><label>الباسورد (8 على الأقل)<input name="password" type="password" minlength="8" autocomplete="new-password" required></label><p class="mut">اليوزر الجديد (غير مصطفي) يسجل الإنتاج والفطام بس، من غير الحسابات والمسح.</p><div class="row"><button class="go">إضافة</button><button type="button" onclick="dlg.close()">إلغاء</button></div></form>`;
   dlg.querySelector('form').onsubmit=async e=>{e.preventDefault();const body=JSON.stringify(Object.fromEntries(new FormData(e.target))),btn=e.target.querySelector('.go');btn.disabled=true;
     try{await api('settings?select=id');
       const r=await fetch(URL_+'/functions/v1/add-user',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+S.access_token,'Content-Type':'application/json'},body});
@@ -250,8 +250,8 @@ function males(){
     if(k&&!maleName(m.code).toLowerCase().includes(k))return '';
     const hist=D.mat.filter(x=>x.male===m.code).map(x=>{
       const p=D.pairs.find(p=>p.farm===x.farm&&p.cage===x.cage)||{},n=D.chicks.filter(c=>c.father===m.code&&c.farm===x.farm&&c.cage===x.cage).length;
-      return `<div class="row"><span>${FN[x.farm]}، ${esc(x.cage)}: ${esc(femaleName(p))}<br><span class="mut">من ${x.start_date||'البداية'} إلى ${x.end_date||'دلوقتي'}، زغاليل ${n}</span></span>${owner()?`<button class="del" onclick="delMating(${x.id})">مسح</button>`:''}</div>`}).join('');
-    return `<div class="item"><div class="row"><b>${esc(maleName(m.code))}</b>${owner()?`<span><button class="go" onclick="moveMale(${i})">نقل</button> <button onclick="edit('males',${i})">تعديل / مسح</button></span>`:''}</div>${hist||'<div class="mut">لسه متزوجش.</div>'}</div>`}).join('')||'<p class="mut">مفيش نتايج.</p>';
+      return `<div class="row"><span>${FN[x.farm]}، ${esc(x.cage)}: ${esc(femaleName(p))}<br><span class="mut">من ${x.start_date||'البداية'} إلى ${x.end_date||'دلوقتي'}، زغاليل ${n}</span></span>${canSet()?`<button class="del" onclick="delMating(${x.id})">مسح</button>`:''}</div>`}).join('');
+    return `<div class="item"><div class="row"><b>${esc(maleName(m.code))}</b>${canSet()?`<span><button class="go" onclick="moveMale(${i})">نقل</button> <button onclick="edit('males',${i})">تعديل / مسح</button></span>`:''}</div>${hist||'<div class="mut">لسه متزوجش.</div>'}</div>`}).join('')||'<p class="mut">مفيش نتايج.</p>';
 }
 async function delMating(id){
   if(!confirm('تمسح السطر ده من سجل التزويج؟'))return;
@@ -287,7 +287,7 @@ function sheets(){
     chicks:['الإنتاج',yes.filter(farmOk).map(c=>({'المزرعة':FN[c.farm],'القفص':c.cage,'تاريخ الفقس':c.hatch_date,'رقم الدبلة':c.ring_no,'لون الدبلة':c.ring_color,'النوع':c.species,'السلالة':c.strain,'الأب':c.father,'الفطام':c.weaning_result||'في الانتظار','ميعاد الفطام':c.weaning_date,'تاريخ البيع':c.sold_date,'ملاحظات':c.notes}))],
     transactions:['الحسابات',D.tx.map(t=>({'التاريخ':t.tx_date,'النوع':t.kind,'الوصف':t.description,'المبلغ':Number(t.amount)}))],
     reports:['التقارير',[...Object.entries(group(yes,c=>c.hatch_date.slice(0,7))).sort().map(([m,a])=>({'البند':'إنتاج الشهر','الشهر':m,'القيمة':a.length})),
-      ...(owner()?['بيع','مصروف'].map(k=>({'البند':'إجمالي '+k,'القيمة':sum(k)})):[])]]
+      ...(canSet()?['بيع','مصروف'].map(k=>({'البند':'إجمالي '+k,'القيمة':sum(k)})):[])]]
   };
 }
 function ring(id){
@@ -327,7 +327,7 @@ async function userAct(action,id){
 }
 async function exportX(page){
   if(!window.XLSX)return alert('مكتبة التصدير ما حمّلتش، اتأكد من النت واعمل تحديث للصفحة');
-  const all=sheets(),keys=page?[page]:Object.keys(all).filter(k=>owner()||k!='transactions');
+  const all=sheets(),keys=page?[page]:Object.keys(all).filter(k=>canSet()||k!='transactions');
   const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};
   for(const k of keys){const [n,a]=all[k];XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(a),n)}
   XLSX.writeFile(wb,`M-farm-${page?all[page][0]+'-':''}${today()}.xlsx`);
@@ -384,7 +384,7 @@ function edit(t,id){
   dlg.innerHTML=`<form>${fields.map(([k,l,type='text',req])=>{const v=val(k,type),r=req?'required':'';
     if(Array.isArray(type)){const o=type.map(x=>Array.isArray(x)?x:[x,x||'-']);if(!o.some(x=>x[0]==v))o.push([v,v]);return `<label>${l}<select name="${k}" ${r}>${o.map(([a,b])=>`<option value="${esc(a)}" ${a==v?'selected':''}>${esc(b)}</option>`).join('')}</select></label>`}
     return `<label>${l}<input name="${k}" type="${type}" step="any" value="${esc(v)}" ${r}></label>`}).join('')}
-  <div class="row"><button class="go">حفظ</button><button type="button" onclick="dlg.close()">إلغاء</button>${row&&t!='settings'&&(owner()||t=='species'||t=='seasons'||t=='farms')?'<button type="button" class="del" id="rm">مسح</button>':''}</div></form>`;
+  <div class="row"><button class="go">حفظ</button><button type="button" onclick="dlg.close()">إلغاء</button>${row&&t!='settings'&&canSet()?'<button type="button" class="del" id="rm">مسح</button>':''}</div></form>`;
   const run=async(m,b)=>{try{await api(t+(match?'?'+match:''),m,b);dlg.close();await load()}catch(e){alert('ما اتحفظش: '+e.message)}};
   dlg.querySelector('form').onsubmit=e=>{e.preventDefault();
     const b=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,v===''?null:v]));for(const k of ['strains','ring_colors'])if(k in b)b[k]=String(b[k]||'').split(/[,،]/).map(x=>x.trim()).filter(Boolean);
@@ -395,6 +395,7 @@ function edit(t,id){
   if(t=='chicks'||t=='pairs'){const f=dlg.querySelector('form'),sp=f.querySelector('[name=species]'),st=f.querySelector('[name=strain]');
     sp.onchange=()=>st.innerHTML=['',...(STRAINS[sp.value]||[])].map(x=>`<option value="${esc(x)}">${esc(x)||'-'}</option>`).join('');
     const pl=f.querySelector('[name=place]');if(pl&&!row)pl.onchange=()=>{const p=D.pairs.find(p=>p.farm+'|'+p.cage===pl.value);sp.value=p.species||'';sp.onchange();st.value=p.strain||''}}
+  if(t=='farms'&&row&&!owner())dlg.querySelector('[name=name]').readOnly=true;
   if(t=='species'&&row)dlg.querySelector('[name=name]').readOnly=true;
   const rm=$('#rm');if(rm)rm.onclick=async()=>{
     const kids=t=='pairs'?D.allChicks.filter(c=>c.farm===row.farm&&c.cage===row.cage).length:0;
